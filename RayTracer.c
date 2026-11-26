@@ -69,6 +69,51 @@ Scene* load_scene(const char* file_name){
 				scene_add_object(scene, obj);
 			}
 		}
+		else if (strcmp(keyword, "DISK") == 0) {
+			Vector center, normal;
+			RGB color;
+			double radio, Kd, Ka, Kn, Ks;
+			int n_reflejos = 0;
+			double O1 = 1.0, O2 = 0.0, O3 = 0.0;
+
+			int parsed = sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %d %lf %lf %lf",
+				&center.x, &center.y, &center.z, &radio, &normal.x, &normal.y, &normal.z,
+				&color.R, &color.G, &color.B, &Kd, &Ka, &Kn, &Ks, &n_reflejos, &O1, &O2, &O3);
+
+			if (parsed != 14 && parsed != 17 && parsed != 18) {
+				fprintf(stderr, "Formato DISK invalido: %s", line);
+				continue;
+			}
+
+			Polygon* obj = create_disk(scene->Count + 1, center, radio, normal,
+									color, Kd, Ka, Kn, Ks, n_reflejos, O1, O2, O3);
+			if (obj) {
+				scene_add_object(scene, obj);
+			}
+		}
+		else if (strcmp(keyword, "ELLIPSE") == 0) {
+			Vector foco1, foco2, normal;
+			RGB color;
+			double R, Kd, Ka, Kn, Ks;
+			int n_reflejos = 0;
+			double O1 = 1.0, O2 = 0.0, O3 = 0.0;
+
+			int parsed = sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %d %lf %lf %lf",
+				&foco1.x, &foco1.y, &foco1.z, &foco2.x, &foco2.y, &foco2.z, &R,
+				&normal.x, &normal.y, &normal.z, &color.R, &color.G, &color.B,
+				&Kd, &Ka, &Kn, &Ks, &n_reflejos, &O1, &O2, &O3);
+
+			if (parsed != 17 && parsed != 20 && parsed != 21) {
+				fprintf(stderr, "Formato ELLIPSE invalido: %s", line);
+				continue;
+			}
+
+			Polygon* obj = create_ellipse(scene->Count + 1, foco1, foco2, R,
+										normal, color, Kd, Ka, Kn, Ks, n_reflejos, O1, O2, O3);
+			if (obj) {
+				scene_add_object(scene, obj);
+			}
+		}
 		else if(strcmp(keyword, "POLYGON") == 0){
 			double r, g, b, Kd, Ka, Kn, Ks, O1, O2;
 			int n;

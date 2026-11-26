@@ -89,9 +89,22 @@ typedef struct{
 	Vector* vertices;   
 	double A, B, C, D;  
 	int ignored_axis;           // coordenada eliminada 0 = x, 1 = y, 2 = z
-	double* u;          
+	double* u;
 	double* v;
 } PolygonData;
+
+typedef struct{
+	Vector center;
+	double radio;
+	double A, B, C, D;
+} DiskData;
+
+typedef struct{
+	Vector foco1;
+	Vector foco2;
+	double R;           
+	double A, B, C, D;  
+} EllipseData;
 
 typedef struct {
     Vector vertice;
@@ -136,5 +149,28 @@ Polygon* create_cone(int id, Vector vertice, Vector Q,
 int cone_intersect(void* private_data, const Ray* ray, Intersection* intersection);
 
 Vector normal_cone(Vector* point, void* private_data);
+
+int disk_intersect
+	(void* private_data,
+	const Ray* ray,
+	Intersection* intersection);
+
+Vector normal_disk(Vector* point, void* private_data);
+
+Polygon* create_disk(int id, Vector center, double radio, Vector normal,
+                     RGB color, double Kd, double Ka, double Kn, double Ks,
+                     int n_reflejos, double O1, double O2, double O3);
+
+int ellipse_intersect
+	(void* private_data,
+	const Ray* ray,
+	Intersection* intersection);
+
+Vector normal_ellipse(Vector* point, void* private_data);
+
+Polygon* create_ellipse(int id, Vector foco1, Vector foco2, double R,
+                        Vector normal, RGB color,
+                        double Kd, double Ka, double Kn, double Ks,
+                        int n_reflejos, double O1, double O2, double O3);
 
 #endif
