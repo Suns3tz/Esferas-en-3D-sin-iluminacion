@@ -79,7 +79,9 @@ typedef struct{
 	double radio;
 	Vector Q;
 	Vector base;
-} Cylinder;
+	double b;
+	double f;
+} CylinderData;
 
 typedef struct{
 	int n;              
@@ -108,5 +110,13 @@ int polygon_intersect
 Vector normal_polygon(Vector* point, void* private_data);
 
 Polygon* create_polygon(int id, Vector* vertices, int n, RGB color, double Kd, double Ka, double Kn, double Ks, int n_reflejos, double O1, double O2);
+
+Polygon* create_cylinder(int id, Vector base, Vector Q, double radio, double b, double f,
+                         RGB color, double Kd, double Ka, double Kn, double Ks,
+                         int n_reflejos, double O1, double O2);
+
+int cylinder_intersect(void* private_data, const Ray* ray, Intersection* intersection);
+
+Vector normal_cylinder(Vector* point, void* private_data);
 
 #endif

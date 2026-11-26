@@ -88,6 +88,32 @@ Scene* load_scene(const char* file_name){
 			}
 			free(vertices);
 		}
+		else if(strcmp(keyword, "CYLINDER") == 0){
+			double r, g, b_col, Kd, Ka, Kn, Ks, O1, O2;
+			double bx, by, bz;
+			double qx, qy, qz;
+			double radio, b_lim, f_lim;
+			int n_reflejos;
+
+			int parsed = sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %d %lf %lf",
+			                    &bx, &by, &bz,
+			                    &qx, &qy, &qz,
+			                    &radio, &b_lim, &f_lim,
+			                    &r, &g, &b_col,
+			                    &Kd, &Ka, &Kn, &Ks,
+			                    &n_reflejos, &O1, &O2);
+
+			if(parsed >= 19){
+				Vector base = {bx, by, bz};
+				Vector Q = {qx, qy, qz};
+				Polygon* obj = create_cylinder(scene->Count + 1, base, Q, radio, b_lim, f_lim,
+				                               (RGB){r, g, b_col}, Kd, Ka, Kn, Ks,
+				                               n_reflejos, O1, O2);
+				if(obj){
+					scene_add_object(scene, obj);
+				}
+			}
+		}
 	}
 	fclose(file);
 	return scene;
