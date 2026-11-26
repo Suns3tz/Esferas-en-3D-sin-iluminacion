@@ -6,7 +6,7 @@
 
 Polygon* create_cylinder(int id, Vector base, Vector Q, double radio, double b, double f,
                          RGB color, double Kd, double Ka, double Kn, double Ks,
-                         int n_reflejos, double O1, double O2) {
+                         int n_reflejos, double O1, double O2, double O3) {
     double len_q = sqrt(Q.x * Q.x + Q.y * Q.y + Q.z * Q.z);
     if (len_q < 1e-12 || radio <= 0.0) {
         return NULL;
@@ -39,6 +39,7 @@ Polygon* create_cylinder(int id, Vector base, Vector Q, double radio, double b, 
     obj->N_rec = n_reflejos;
     obj->O1 = O1;
     obj->O2 = O2;
+    obj->O3 = O3;
     obj->private_data = data;
     obj->calculate_intersection = cylinder_intersect;
     obj->calculate_normal = normal_cylinder;

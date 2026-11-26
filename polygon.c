@@ -14,7 +14,7 @@ static void free_polygon_data(void* private_data){
 	free(polygon);
 }
 
-Polygon* create_polygon(int id, Vector* vertices, int n, RGB color, double Kd, double Ka, double Kn, double Ks, int n_reflejos,double O1, double O2){
+Polygon* create_polygon(int id, Vector* vertices, int n, RGB color, double Kd, double Ka, double Kn, double Ks, int n_reflejos,double O1, double O2, double O3){
 	if (!vertices || n < 3) {
 		fprintf(stderr, "Poligono %d: necesita al menos 3 vertices.\n", id);
 		return NULL;
@@ -106,6 +106,7 @@ Polygon* create_polygon(int id, Vector* vertices, int n, RGB color, double Kd, d
 	obj->N_rec = n_reflejos;
 	obj->O1 = O1;
 	obj->O2 = O2;
+	obj->O3 = O3;
 	return obj;
 }
 

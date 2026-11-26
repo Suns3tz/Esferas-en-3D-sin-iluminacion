@@ -4,7 +4,7 @@
 #include <math.h>
 
 
-Polygon* create_sphere(int id, Vector center, double radio, RGB color, double Kd, double Ka, double Kn, double Ks, int n_reflejos, double O1, double O2){
+Polygon* create_sphere(int id, Vector center, double radio, RGB color, double Kd, double Ka, double Kn, double Ks, int n_reflejos, double O1, double O2, double O3){
 	Polygon* obj = malloc(sizeof *obj);
 	if (!obj) return NULL;
 	
@@ -31,6 +31,7 @@ Polygon* create_sphere(int id, Vector center, double radio, RGB color, double Kd
 	obj->N_rec = n_reflejos;
 	obj->O1 = O1;
 	obj->O2 = O2;
+	obj->O3 = O3;
 	return obj;
 }
 

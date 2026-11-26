@@ -42,6 +42,7 @@ struct Polygon {
 	int N_rec;
 	double O1;
 	double O2;
+	double O3;
     void* private_data;
     int (*calculate_intersection)(
         void* private_data,
@@ -100,7 +101,7 @@ int sphere_intersect
 Vector normal_sphere(Vector* point, void* private_data);
 
 
-Polygon* create_sphere(int id, Vector center, double radio, RGB color, double Kd, double Ka, double Kn, double Ks, int n_reflejos, double O1, double O2);
+Polygon* create_sphere(int id, Vector center, double radio, RGB color, double Kd, double Ka, double Kn, double Ks, int n_reflejos, double O1, double O2, double O3);
 
 int polygon_intersect
 	(void* private_data,
@@ -109,11 +110,11 @@ int polygon_intersect
 
 Vector normal_polygon(Vector* point, void* private_data);
 
-Polygon* create_polygon(int id, Vector* vertices, int n, RGB color, double Kd, double Ka, double Kn, double Ks, int n_reflejos, double O1, double O2);
+Polygon* create_polygon(int id, Vector* vertices, int n, RGB color, double Kd, double Ka, double Kn, double Ks, int n_reflejos, double O1, double O2, double O3);
 
 Polygon* create_cylinder(int id, Vector base, Vector Q, double radio, double b, double f,
                          RGB color, double Kd, double Ka, double Kn, double Ks,
-                         int n_reflejos, double O1, double O2);
+                         int n_reflejos, double O1, double O2, double O3);
 
 int cylinder_intersect(void* private_data, const Ray* ray, Intersection* intersection);
 

@@ -60,10 +60,11 @@ Scene* load_scene(const char* file_name){
 		}
 		else if(strcmp(keyword, "SPHERE") == 0){
 			double x, y, z, radio, r, g, b, Kd, Ka, Kn, Ks, O1, O2;
+			double O3 = 0.0;
 			int n_reflejos;
-			sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %d %lf %lf", &x, &y, &z, &radio, &r, &g, &b, &Kd, &Ka, &Kn, &Ks, &n_reflejos, &O1, &O2 );
+			sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %d %lf %lf %lf", &x, &y, &z, &radio, &r, &g, &b, &Kd, &Ka, &Kn, &Ks, &n_reflejos, &O1, &O2, &O3 );
 			
-			Polygon* obj = create_sphere(scene->Count + 1, (Vector){x, y, z}, radio, (RGB){r, g, b}, Kd, Ka, Kn, Ks, n_reflejos, O1, O2);
+			Polygon* obj = create_sphere(scene->Count + 1, (Vector){x, y, z}, radio, (RGB){r, g, b}, Kd, Ka, Kn, Ks, n_reflejos, O1, O2, O3);
 			if(obj){
 				scene_add_object(scene, obj);
 			}
@@ -72,7 +73,8 @@ Scene* load_scene(const char* file_name){
 			double r, g, b, Kd, Ka, Kn, Ks, O1, O2;
 			int n;
 			int n_reflejos;
-			sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %d %d %lf %lf", &r, &g, &b, &Kd, &Ka, &Kn, &Ks,  &n, &n_reflejos, &O1, &O2 );
+			double O3 = 0.0;
+			sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %d %d %lf %lf %lf", &r, &g, &b, &Kd, &Ka, &Kn, &Ks,  &n, &n_reflejos, &O1, &O2, &O3 );
 
 			Vector* vertices = (Vector*)malloc(n * sizeof(Vector));
 			if(!vertices) continue;
@@ -82,7 +84,7 @@ Scene* load_scene(const char* file_name){
 				sscanf(line, "%*s %lf %lf %lf", &vertices[k].x, &vertices[k].y, &vertices[k].z);
 			}
 
-			Polygon* obj = create_polygon(scene->Count + 1, vertices, n, (RGB){r, g, b}, Kd, Ka, Kn, Ks, n_reflejos, O1, O2);
+			Polygon* obj = create_polygon(scene->Count + 1, vertices, n, (RGB){r, g, b}, Kd, Ka, Kn, Ks, n_reflejos, O1, O2, O3);
 			if(obj){
 				scene_add_object(scene, obj);
 			}
@@ -94,21 +96,22 @@ Scene* load_scene(const char* file_name){
 			double qx, qy, qz;
 			double radio, b_lim, f_lim;
 			int n_reflejos;
+			double O3 = 0.0;
 
-			int parsed = sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %d %lf %lf",
+			int parsed = sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %d %lf %lf %lf",
 			                    &bx, &by, &bz,
 			                    &qx, &qy, &qz,
 			                    &radio, &b_lim, &f_lim,
 			                    &r, &g, &b_col,
 			                    &Kd, &Ka, &Kn, &Ks,
-			                    &n_reflejos, &O1, &O2);
+			                    &n_reflejos, &O1, &O2, &O3);
 
 			if(parsed >= 19){
 				Vector base = {bx, by, bz};
 				Vector Q = {qx, qy, qz};
 				Polygon* obj = create_cylinder(scene->Count + 1, base, Q, radio, b_lim, f_lim,
 				                               (RGB){r, g, b_col}, Kd, Ka, Kn, Ks,
-				                               n_reflejos, O1, O2);
+				                               n_reflejos, O1, O2, O3);
 				if(obj){
 					scene_add_object(scene, obj);
 				}
@@ -204,8 +207,18 @@ RGB* De_Que_Color(Vector a, Vector b, Scene* scene, int rebotes){
 
 		int n_profundidad = (rebotes < obj->N_rec) ? rebotes : obj->N_rec;
 
+		// 1. Empezar con el color local que ya calculaste.
+		double peso_local = obj->O1;
+		if (n_profundidad <= 0) {
+			peso_local += obj->O2;  // Al agotarse los reflejos, usar ese peso para el color local.
+		}
+
+		color->R = peso_local * color_og->R;
+		color->G = peso_local * color_og->G;
+		color->B = peso_local * color_og->B;
+
+		// 2. Sumar el reflejo usando tu mismo vector R.
 		if (n_profundidad > 0 && obj->O2 > 0.0) {
-			// R = 2N(N . V) - V
 			Vector V = { -b.x, -b.y, -b.z };
 			double N_punto_V = V.x * Normal.x + V.y * Normal.y + V.z * Normal.z;
 			Vector R = {
@@ -216,18 +229,35 @@ RGB* De_Que_Color(Vector a, Vector b, Scene* scene, int rebotes){
 
 			RGB* reflex = De_Que_Color(inter->object_point, R, scene, n_profundidad - 1);
 
-			color->R = fmin(1.0, obj->O1 * color_og->R + obj->O2 * reflex->R);
-			color->G = fmin(1.0, obj->O1 * color_og->G + obj->O2 * reflex->G);
-			color->B = fmin(1.0, obj->O1 * color_og->B + obj->O2 * reflex->B);
+			color->R += obj->O2 * reflex->R;
+			color->G += obj->O2 * reflex->G;
+			color->B += obj->O2 * reflex->B;
 
 			if (reflex != &background) {
 				free(reflex);
 			}
-		} else {
-			color->R = fmin(1.0, color_og->R);
-			color->G = fmin(1.0, color_og->G);
-			color->B = fmin(1.0, color_og->B);
 		}
+
+		// 3. Sumar lo que se ve al continuar en la dirección original b.
+		if (obj->O3 > 0.0) {
+			RGB* transmitido = &background;
+
+			if (rebotes > 0) {
+				transmitido = De_Que_Color(inter->object_point, b, scene, rebotes - 1);
+			}
+
+			color->R += obj->O3 * transmitido->R;
+			color->G += obj->O3 * transmitido->G;
+			color->B += obj->O3 * transmitido->B;
+
+			if (transmitido != &background) {
+				free(transmitido);
+			}
+		}
+
+		color->R = fmin(1.0, color->R);
+		color->G = fmin(1.0, color->G);
+		color->B = fmin(1.0, color->B);
 
 		free(color_og);
 		free(inter);
