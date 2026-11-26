@@ -67,6 +67,15 @@ Scene* load_scene(const char* file_name){
 				scene_add_object(scene, obj);
 			}
 		}
+		else if(strcmp(keyword, "DISK") == 0){
+			double x, y, z, radio, nx, ny, nz, r, g, b, Kd, Ka, Kn, Ks;
+			sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf", &x, &y, &z, &radio, &nx, &ny, &nz, &r, &g, &b, &Kd, &Ka, &Kn, &Ks);
+
+			Polygon* obj = create_disk(scene->Count + 1, (Vector){x, y, z}, radio, (Vector){nx, ny, nz}, (RGB){r, g, b}, Kd, Ka, Kn, Ks);
+			if(obj){
+				scene_add_object(scene, obj);
+			}
+		}
 		else if(strcmp(keyword, "POLYGON") == 0){
 			double r, g, b, Kd, Ka, Kn, Ks;
 			int n;

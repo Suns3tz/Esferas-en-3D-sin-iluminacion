@@ -77,9 +77,15 @@ typedef struct{
 	Vector* vertices;   
 	double A, B, C, D;  
 	int ignored_axis;           // coordenada eliminada 0 = x, 1 = y, 2 = z
-	double* u;          
+	double* u;
 	double* v;
 } PolygonData;
+
+typedef struct{
+	Vector center;
+	double radio;
+	double A, B, C, D;  
+} DiskData;
 
 int sphere_intersect
 	(void* private_data, 
@@ -99,5 +105,14 @@ int polygon_intersect
 Vector normal_polygon(Vector* point, void* private_data);
 
 Polygon* create_polygon(int id, Vector* vertices, int n, RGB color, double Kd, double Ka, double Kn, double Ks);
+
+int disk_intersect
+	(void* private_data,
+	const Ray* ray,
+	Intersection* intersection);
+
+Vector normal_disk(Vector* point, void* private_data);
+
+Polygon* create_disk(int id, Vector center, double radio, Vector normal, RGB color, double Kd, double Ka, double Kn, double Ks);
 
 #endif
