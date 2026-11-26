@@ -1,0 +1,39 @@
+# RES [ancho] [alto]
+# EYE [x] [y] [z]
+# BACKGROUND [r] [g] [b]
+# LIGHT_AMB [AMB]
+# LIGHT [x] [y] [z] [IP] [C1] [C2] [C3]
+# SPHERE [x] [y] [z] [radio] [r] [g] [b] [KD] [KA] [KN] [KS] [N_Reflejos] [O1] [O2]
+# POLYGON [r] [g] [b] [KD] [KA] [KN] [KS] [N] [N_Reflejos] [O1] [O2]
+# VERTEX [x] [y] [z]
+
+
+RES 1300 760
+EYE 0.0 0.0 -500.0
+BACKGROUND 0.02 0.04 0.12
+LIGHT_AMB 0.35
+LIGHT -220.0 180.0 -150.0 5.0 1.0 0.005 0.0
+LIGHT  220.0 180.0 -150.0 5.0 1.0 0.005 0.0
+
+# Esfera roja mate con brillo especular suave (N_Reflejos = 0, O1 = 1.0, O2 = 0.0)
+SPHERE -140.0 -20.0 60.0 55.0  0.9 0.15 0.15  0.8 0.3  24.0 0.4  0  1.0 0.0
+
+# Esfera verde semiespejo (N_Reflejos = 2, O1 = 0.5, O2 = 0.5)
+SPHERE   20.0 -30.0 40.0 50.0  0.15 0.85 0.3  0.7 0.3  48.0 0.6  2  0.5 0.5
+
+# Esfera azul espejo casi puro (N_Reflejos = 3, O1 = 0.1, O2 = 0.9)
+SPHERE  150.0 -10.0 70.0 45.0  0.2 0.4 0.95   0.5 0.2  64.0 0.8  3  0.1 0.9
+
+# Espejo grande al fondo (en z = 180) con N = 4 vértices y N_Reflejos = 3
+POLYGON 0.7 0.7 0.8  0.4 0.2  64.0 0.7  4  3  0.1 0.9
+VERTEX -260.0  150.0 180.0
+VERTEX  260.0  150.0 180.0
+VERTEX  260.0 -150.0 180.0
+VERTEX -260.0 -150.0 180.0
+
+# Panel espejo lateral izquierdo con N = 4 vértices y N_Reflejos = 3
+POLYGON 0.8 0.8 0.85 0.4 0.2  64.0 0.7  4  5  0.1 0.9
+VERTEX -320.0  140.0 170.0
+VERTEX -270.0  140.0  20.0
+VERTEX -270.0 -140.0  20.0
+VERTEX -320.0 -140.0 170.0

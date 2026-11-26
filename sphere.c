@@ -4,7 +4,7 @@
 #include <math.h>
 
 
-Polygon* create_sphere(int id, Vector center, double radio, RGB color, double Kd, double Ka, double Kn, double Ks){
+Polygon* create_sphere(int id, Vector center, double radio, RGB color, double Kd, double Ka, double Kn, double Ks, int n_reflejos, double O1, double O2){
 	Polygon* obj = malloc(sizeof *obj);
 	if (!obj) return NULL;
 	
@@ -28,6 +28,9 @@ Polygon* create_sphere(int id, Vector center, double radio, RGB color, double Kd
 	obj->light_kd = Kd;
 	obj->light_kn = Kn;
 	obj->light_ks = Ks;
+	obj->N_rec = n_reflejos;
+	obj->O1 = O1;
+	obj->O2 = O2;
 	return obj;
 }
 
@@ -57,9 +60,9 @@ int sphere_intersect(void* private_data, const Ray* ray, Intersection* intersect
 	double t2 = (-b + sqrt_delta) / (2 * a); 
 
 	double t;
-	if (t1 > 0) {
+	if (t1 > EPSILON) {
 		t = t1;              // 0 < t1 < t2: esfera al frente del ojo
-	} else if (t2 > 0) {
+	} else if (t2 > EPSILON) {
 		t = t2;               // t1 < 0 < t2: ojo dentro de la esfera
 	} else {
 		return 0;             // t1 < t2 < 0: esfera atras del ojo

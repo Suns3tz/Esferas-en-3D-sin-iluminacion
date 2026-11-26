@@ -16,7 +16,7 @@ Vector eye = {0.0, 0.0, 0.0};
 Scene* create_scene();
 void scene_add_object(Scene* scene, Polygon* obj);
 Intersection* First_Intersection(Vector* a, Vector* b, Scene* scene);
-RGB* De_Que_Color(Vector a, Vector b, Scene* scene);
+RGB* De_Que_Color(Vector a, Vector b, Scene* scene, int rebotes);
 
 Scene* load_scene(const char* file_name){
 	FILE* file = fopen(file_name, "r");
@@ -59,18 +59,20 @@ Scene* load_scene(const char* file_name){
 			scene->lights[scene->N_lights - 1]->c3 = c3;
 		}
 		else if(strcmp(keyword, "SPHERE") == 0){
-			double x, y, z, radio, r, g, b, Kd, Ka, Kn, Ks;
-			sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf", &x, &y, &z, &radio, &r, &g, &b, &Kd, &Ka, &Kn, &Ks );
+			double x, y, z, radio, r, g, b, Kd, Ka, Kn, Ks, O1, O2;
+			int n_reflejos;
+			sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %d %lf %lf", &x, &y, &z, &radio, &r, &g, &b, &Kd, &Ka, &Kn, &Ks, &n_reflejos, &O1, &O2 );
 			
-			Polygon* obj = create_sphere(scene->Count + 1, (Vector){x, y, z}, radio, (RGB){r, g, b}, Kd, Ka, Kn, Ks);
+			Polygon* obj = create_sphere(scene->Count + 1, (Vector){x, y, z}, radio, (RGB){r, g, b}, Kd, Ka, Kn, Ks, n_reflejos, O1, O2);
 			if(obj){
 				scene_add_object(scene, obj);
 			}
 		}
 		else if(strcmp(keyword, "POLYGON") == 0){
-			double r, g, b, Kd, Ka, Kn, Ks;
+			double r, g, b, Kd, Ka, Kn, Ks, O1, O2;
 			int n;
-			sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %d", &r, &g, &b, &Kd, &Ka, &Kn, &Ks,  &n);
+			int n_reflejos;
+			sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %d %d %lf %lf", &r, &g, &b, &Kd, &Ka, &Kn, &Ks,  &n, &n_reflejos, &O1, &O2 );
 
 			Vector* vertices = (Vector*)malloc(n * sizeof(Vector));
 			if(!vertices) continue;
@@ -80,7 +82,7 @@ Scene* load_scene(const char* file_name){
 				sscanf(line, "%*s %lf %lf %lf", &vertices[k].x, &vertices[k].y, &vertices[k].z);
 			}
 
-			Polygon* obj = create_polygon(scene->Count + 1, vertices, n, (RGB){r, g, b}, Kd, Ka, Kn, Ks);
+			Polygon* obj = create_polygon(scene->Count + 1, vertices, n, (RGB){r, g, b}, Kd, Ka, Kn, Ks, n_reflejos, O1, O2);
 			if(obj){
 				scene_add_object(scene, obj);
 			}
@@ -107,7 +109,7 @@ void scene_add_object(Scene* scene, Polygon* obj){
 	scene->Count++;
 }
 
-RGB* De_Que_Color(Vector a, Vector b, Scene* scene){
+RGB* De_Que_Color(Vector a, Vector b, Scene* scene, int rebotes){
 
 	Intersection* inter = First_Intersection(&a, &b, scene);
 
@@ -116,6 +118,10 @@ RGB* De_Que_Color(Vector a, Vector b, Scene* scene){
     }else{
 		Polygon* obj = inter->object;
 		Vector Normal = obj->calculate_normal(&inter->object_point, obj->private_data);
+		//Revisar si Normal esta del lado correcto
+		if (((b.x * Normal.x) + (b.y * Normal.y) + (b.z * Normal.z)) > 0){
+			Normal = (Vector){Normal.x * -1, Normal.y * -1, Normal.z * -1};
+		}
 		double I = 0.0;
 		double E = 0.0;
 		int k;
@@ -163,14 +169,43 @@ RGB* De_Que_Color(Vector a, Vector b, Scene* scene){
 		I += scene->light_amb * obj->light_ka;
 		I = fmin(1.0 , I);
 		E = fmin(1.0 , E);
-		RGB* color = (RGB*)malloc(sizeof(RGB));
-		color->R = obj->color.R * I + E;
-		color->G = obj->color.G * I + E;
-		color->B = obj->color.B * I + E;
+		RGB* color_og = (RGB*)malloc(sizeof(RGB));
+		color_og->R = obj->color.R * I + E;
+		color_og->G = obj->color.G * I + E;
+		color_og->B = obj->color.B * I + E;
 		
+		RGB* color = (RGB*)malloc(sizeof(RGB));
+
+		int n_profundidad = (rebotes < obj->N_rec) ? rebotes : obj->N_rec;
+
+		if (n_profundidad > 0 && obj->O2 > 0.0) {
+			// R = 2N(N . V) - V
+			Vector V = { -b.x, -b.y, -b.z };
+			double N_punto_V = V.x * Normal.x + V.y * Normal.y + V.z * Normal.z;
+			Vector R = {
+				2.0 * Normal.x * N_punto_V - V.x,
+				2.0 * Normal.y * N_punto_V - V.y,
+				2.0 * Normal.z * N_punto_V - V.z
+			};
+
+			RGB* reflex = De_Que_Color(inter->object_point, R, scene, n_profundidad - 1);
+
+			color->R = fmin(1.0, obj->O1 * color_og->R + obj->O2 * reflex->R);
+			color->G = fmin(1.0, obj->O1 * color_og->G + obj->O2 * reflex->G);
+			color->B = fmin(1.0, obj->O1 * color_og->B + obj->O2 * reflex->B);
+
+			if (reflex != &background) {
+				free(reflex);
+			}
+		} else {
+			color->R = fmin(1.0, color_og->R);
+			color->G = fmin(1.0, color_og->G);
+			color->B = fmin(1.0, color_og->B);
+		}
+
+		free(color_og);
 		free(inter);
-	
-    return color;
+		return color;
 	}
 }
 
@@ -245,7 +280,7 @@ int main(void) {
         liberar_escena(scene);
         return EXIT_FAILURE;
     }
-
+	
     // Ventana de proyección en el plano z = 0
     double xmin = -300.0;
     double xmax =  300.0;
@@ -310,8 +345,8 @@ int main(void) {
             double zd = dz / L;
 
             Vector direccion = {xd, yd, zd};
-
-            RGB* color = De_Que_Color(eye, direccion, scene);
+			int rebotes_iniciales = 5; //Limite de rebotes, 5
+            RGB* color = De_Que_Color(eye, direccion, scene, rebotes_iniciales);
 
             // j = 0 corresponde a ymin: la parte inferior.
             // AVS guarda primero la fila superior.
@@ -320,6 +355,9 @@ int main(void) {
             size_t indice = fila * (size_t)Hres + (size_t)i;
 
             framebuffer[indice] = *color;
+			if (color != &background) {
+				free(color);
+			}
         }
     }
 
