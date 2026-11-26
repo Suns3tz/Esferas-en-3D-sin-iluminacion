@@ -84,8 +84,15 @@ typedef struct{
 typedef struct{
 	Vector center;
 	double radio;
-	double A, B, C, D;  
+	double A, B, C, D;
 } DiskData;
+
+typedef struct{
+	Vector foco1;
+	Vector foco2;
+	double R;           
+	double A, B, C, D;  
+} EllipseData;
 
 int sphere_intersect
 	(void* private_data, 
@@ -114,5 +121,14 @@ int disk_intersect
 Vector normal_disk(Vector* point, void* private_data);
 
 Polygon* create_disk(int id, Vector center, double radio, Vector normal, RGB color, double Kd, double Ka, double Kn, double Ks);
+
+int ellipse_intersect
+	(void* private_data,
+	const Ray* ray,
+	Intersection* intersection);
+
+Vector normal_ellipse(Vector* point, void* private_data);
+
+Polygon* create_ellipse(int id, Vector foco1, Vector foco2, double R, Vector normal, RGB color, double Kd, double Ka, double Kn, double Ks);
 
 #endif

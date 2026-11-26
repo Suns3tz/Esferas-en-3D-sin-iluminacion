@@ -1,19 +1,16 @@
 #include "poligonos.h"
 #include <stdlib.h>
-#include <stdio.h>
 #include <math.h>
 
 
 Polygon* create_disk(int id, Vector center, double radio, Vector normal, RGB color, double Kd, double Ka, double Kn, double Ks){
 	if (radio <= 0.0) {
-		fprintf(stderr, "Disco %d: el radio debe ser positivo.\n", id);
 		return NULL;
 	}
 
 	// Normalizar N
 	double L = sqrt(normal.x * normal.x + normal.y * normal.y + normal.z * normal.z);
 	if (L < EPSILON) {
-		fprintf(stderr, "Disco %d: la normal no puede ser nula.\n", id);
 		return NULL;
 	}
 

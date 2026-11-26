@@ -76,6 +76,15 @@ Scene* load_scene(const char* file_name){
 				scene_add_object(scene, obj);
 			}
 		}
+		else if(strcmp(keyword, "ELLIPSE") == 0){
+			double x1, y1, z1, x2, y2, z2, R, nx, ny, nz, r, g, b, Kd, Ka, Kn, Ks;
+			sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf", &x1, &y1, &z1, &x2, &y2, &z2, &R, &nx, &ny, &nz, &r, &g, &b, &Kd, &Ka, &Kn, &Ks);
+
+			Polygon* obj = create_ellipse(scene->Count + 1, (Vector){x1, y1, z1}, (Vector){x2, y2, z2}, R, (Vector){nx, ny, nz}, (RGB){r, g, b}, Kd, Ka, Kn, Ks);
+			if(obj){
+				scene_add_object(scene, obj);
+			}
+		}
 		else if(strcmp(keyword, "POLYGON") == 0){
 			double r, g, b, Kd, Ka, Kn, Ks;
 			int n;
