@@ -117,6 +117,30 @@ Scene* load_scene(const char* file_name){
 				}
 			}
 		}
+		else if (strcmp(keyword, "CONE") == 0) {
+			Vector vertice, Q;
+			RGB color;
+			double m, n, b_lim, f_lim;
+			double Kd, Ka, Kn, Ks, O1, O2, O3 = 0.0;
+			int n_reflejos;
+
+			int parsed = sscanf(line, "%*s %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %lf %d %lf %lf %lf",
+				&vertice.x, &vertice.y, &vertice.z, &Q.x, &Q.y, &Q.z, &m, &n, &b_lim, &f_lim,
+				&color.R, &color.G, &color.B, &Kd, &Ka, &Kn, &Ks, &n_reflejos, &O1, &O2, &O3);
+
+			if (parsed < 20) {
+				fprintf(stderr, "Faltan parametros en CONE: %s", line);
+				continue;
+			}
+
+			Polygon* obj = create_cone(scene->Count + 1, vertice, Q, m, n, b_lim, f_lim, color,
+									Kd, Ka, Kn, Ks, n_reflejos, O1, O2, O3);
+			if (obj) {
+				scene_add_object(scene, obj);
+			} else {
+				fprintf(stderr, "No se pudo crear el cono: %s", line);
+			}
+		}
 	}
 	fclose(file);
 	return scene;

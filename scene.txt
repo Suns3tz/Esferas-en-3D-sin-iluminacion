@@ -46,9 +46,53 @@ VERTEX -270.0  140.0  20.0
 VERTEX -270.0 -140.0  20.0
 VERTEX -320.0 -140.0 170.0
 
-# Panel rojo con 25 % de color local, 0 % de reflejo y 75 % de transparencia
-POLYGON 1.0 0.05 0.05  0.8 0.4  24.0 0.0  4  0  0.25 0.0 0.75
-VERTEX -70.0 -90.0 -80.0
-VERTEX  15.0 -90.0 -80.0
-VERTEX  15.0  60.0 -80.0
-VERTEX -70.0  60.0 -80.0
+# Cono naranja entre el espejo lateral y la esfera roja. Punta en y=65, extremo ancho en y=-60, radio final=32.5.
+CONE -225 65 55   0 -1 0   100 26   0 125   0.95 0.32 0.04   0.65 0.25 32 0.35   1 0.85 0.15 0.0
+
+# Cono violeta detrás del cubo. La punta sobresale por encima de él. Punta en y=78, extremo ancho en y=-52, radio final=28.6.
+CONE -30 78 65   0 -1 0   100 22   0 130   0.65 0.12 0.90   0.70 0.30 36 0.35   1 0.90 0.10 0.0
+
+# Cubo de vidrio celeste, girado alrededor de Y para ver dos caras.
+# Material por cara: 6 % color local, 4 % reflejo, 90 % transmisión.
+
+# Cara frontal
+POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.70
+VERTEX -48 -55.78 -108
+VERTEX -48  15.78 -108
+VERTEX  16  15.78  -76
+VERTEX  16 -55.78  -76
+
+# Cara derecha
+POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.70
+VERTEX  16 -55.78 -76
+VERTEX  16  15.78 -76
+VERTEX -16  15.78 -12
+VERTEX -16 -55.78 -12
+
+# Cara posterior
+POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.9'70
+VERTEX -16 -55.78 -12
+VERTEX -16  15.78 -12
+VERTEX -80  15.78 -44
+VERTEX -80 -55.78 -44
+
+# Cara izquierda
+POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.70
+VERTEX -80 -55.78  -44
+VERTEX -80  15.78  -44
+VERTEX -48  15.78 -108
+VERTEX -48 -55.78 -108
+
+# Cara superior
+POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.70
+VERTEX -48 15.78 -108
+VERTEX -80 15.78  -44
+VERTEX -16 15.78  -12
+VERTEX  16 15.78  -76
+
+# Cara inferior
+POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.70
+VERTEX -48 -55.78 -108
+VERTEX  16 -55.78  -76
+VERTEX -16 -55.78  -12
+VERTEX -80 -55.78  -44

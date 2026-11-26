@@ -93,6 +93,14 @@ typedef struct{
 	double* v;
 } PolygonData;
 
+typedef struct {
+    Vector vertice;
+    Vector Q;
+    double pendiente;
+    double b;
+    double f;
+} ConeData;
+
 int sphere_intersect
 	(void* private_data, 
 	const Ray* ray, 
@@ -119,5 +127,14 @@ Polygon* create_cylinder(int id, Vector base, Vector Q, double radio, double b, 
 int cylinder_intersect(void* private_data, const Ray* ray, Intersection* intersection);
 
 Vector normal_cylinder(Vector* point, void* private_data);
+
+Polygon* create_cone(int id, Vector vertice, Vector Q,
+                     double m, double n, double b, double f,
+                     RGB color, double Kd, double Ka, double Kn, double Ks,
+                     int n_reflejos, double O1, double O2, double O3);
+
+int cone_intersect(void* private_data, const Ray* ray, Intersection* intersection);
+
+Vector normal_cone(Vector* point, void* private_data);
 
 #endif

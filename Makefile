@@ -3,7 +3,7 @@ CFLAGS = -std=c11 -Wall -Wextra -O2
 LDLIBS = -lm
 
 TARGET = raytracer
-OBJECTS = RayTracer.o sphere.o polygon.o cylinder.o imagen_avs.o
+OBJECTS = RayTracer.o sphere.o polygon.o cylinder.o cone.o imagen_avs.o
 
 .PHONY: all run clean
 
@@ -23,6 +23,9 @@ polygon.o: polygon.c poligonos.h
 
 cylinder.o: cylinder.c poligonos.h
 	$(CC) $(CFLAGS) -c cylinder.c -o $@
+
+cone.o: cone.c poligonos.h
+	$(CC) $(CFLAGS) -c cone.c -o $@
 
 imagen_avs.o: imagen_avs.c imagen_avs.h
 	$(CC) $(CFLAGS) -c imagen_avs.c -o $@
