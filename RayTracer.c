@@ -25,6 +25,58 @@ Intersection* First_Intersection(Vector* a, Vector* b, Scene* scene);
 RGB* De_Que_Color(Vector a, Vector b, Scene* scene, int rebotes);
 
 // Guarda el plano en la posicion id de la lista de la escena. Normaliza A, B, C, D
+// Figuras que aceptan texturas: poligonos, discos y elipses
+static int tiene_texturas(Polygon* obj){
+	return obj->calculate_intersection == polygon_intersect ||
+	       obj->calculate_intersection == disk_intersect ||
+	       obj->calculate_intersection == ellipse_intersect;
+}
+
+// Texel de la textura del objeto en el punto, segun la figura
+static RGB color_textura(Polygon* obj, Vector* punto){
+	if (obj->calculate_intersection == polygon_intersect) {
+		return polygon_texel(punto, obj->private_data, obj->texture);
+	}
+	if (obj->calculate_intersection == disk_intersect) {
+		return disk_texel(punto, obj->private_data, obj->texture);
+	}
+	if (obj->calculate_intersection == ellipse_intersect) {
+		return ellipse_texel(punto, obj->private_data, obj->texture);
+	}
+	return obj->color;
+}
+
+// Carga el .avs a memoria y lo guarda en la posicion id de la tabla de texturas
+static int agregar_textura(Scene* scene, int id, const char* archivo){
+	if (id < 0) {
+		return 0;
+	}
+
+	Textura* textura = avs_leer(archivo);
+	if (!textura) {
+		fprintf(stderr, "No se pudo leer la textura %s\n", archivo);
+		return 0;
+	}
+
+	if (id >= scene->N_textures) {
+		Textura** nuevas = realloc(scene->textures, (id + 1) * sizeof(Textura*));
+		if (!nuevas) {
+			textura_liberar(textura);
+			return 0;
+		}
+		// Los ids que no se definan quedan en NULL (color base)
+		for (int k = scene->N_textures; k <= id; k++) {
+			nuevas[k] = NULL;
+		}
+		scene->textures = nuevas;
+		scene->N_textures = id + 1;
+	}
+
+	textura_liberar(scene->textures[id]);   // si se repite el id, queda la ultima
+	scene->textures[id] = textura;
+	return 1;
+}
+
 static int agregar_plano(Scene* scene, int id, double A, double B, double C, double D){
 	double L = sqrt(A * A + B * B + C * C);
 	if (id < 0 || L < EPSILON) {
@@ -89,8 +141,8 @@ Scene* load_scene(const char* file_name){
 		char keyword[32];
 		sscanf(line, "%s", keyword);
 		int count_antes = scene->Count;
-		if (strcmp(keyword, "CUTS") != 0) {
-			ultimo = NULL;    
+		if (strcmp(keyword, "CUTS") != 0 && strcmp(keyword, "TEX") != 0) {
+			ultimo = NULL;    // CUTS y TEX aplican al objeto de la linea anterior
 		}
 
 		if(strcmp(keyword, "RES") == 0){
@@ -256,6 +308,24 @@ Scene* load_scene(const char* file_name){
 				leer_cortes(scene, ultimo, line);
 			}
 		}
+		// ---------- Texturas ----------
+		else if (strcmp(keyword, "TEXTURE") == 0) {
+			// TEXTURE id archivo.avs   (se carga a memoria una sola vez)
+			int id;
+			char archivo[200];
+			if (sscanf(line, "%*s %d %199s", &id, archivo) == 2) {
+				agregar_textura(scene, id, archivo);
+			}
+		}
+		else if (strcmp(keyword, "TEX") == 0) {
+			// TEX id   (textura del objeto de la linea anterior: poligono, disco o elipse)
+			int id;
+			if (ultimo && tiene_texturas(ultimo) &&
+			    sscanf(line, "%*s %d", &id) == 1 &&
+			    id >= 0 && id < scene->N_textures) {
+				ultimo->texture = scene->textures[id];
+			}
+		}
 
 		if (scene->Count != count_antes) {
 			ultimo = scene->head;
@@ -273,6 +343,8 @@ Scene* create_scene(){
 	scene->N_lights = 0;
 	scene->planes = NULL;
 	scene->N_planes = 0;
+	scene->textures = NULL;
+	scene->N_textures = 0;
 	scene->Count = 0;
 	return scene;
 }
@@ -280,6 +352,7 @@ Scene* create_scene(){
 void scene_add_object(Scene* scene, Polygon* obj){
 	obj->cuts = NULL;      
 	obj->N_cuts = 0;
+	obj->texture = NULL;   // color base hasta que se lea un TEX
 	obj->next_p = scene->head;
 	scene->head = obj;
 	scene->Count++;
@@ -345,10 +418,15 @@ RGB* De_Que_Color(Vector a, Vector b, Scene* scene, int rebotes){
 		I += scene->light_amb * obj->light_ka;
 		I = fmin(1.0 , I);
 		E = fmin(1.0 , E);
+		// Color base: el del objeto, o el texel de su textura (solo poligonos)
+		RGB base = obj->color;
+		if (obj->texture) {
+			base = color_textura(obj, &inter->object_point);
+		}
 		RGB* color_og = (RGB*)malloc(sizeof(RGB));
-		color_og->R = obj->color.R * I + E;
-		color_og->G = obj->color.G * I + E;
-		color_og->B = obj->color.B * I + E;
+		color_og->R = base.R * I + E;
+		color_og->G = base.G * I + E;
+		color_og->B = base.B * I + E;
 		
 		RGB* color = (RGB*)malloc(sizeof(RGB));
 
@@ -487,6 +565,10 @@ static void liberar_escena(Scene* scene) {
         actual = siguiente;
     }
 
+    for (int k = 0; k < scene->N_textures; k++) {
+        textura_liberar(scene->textures[k]);
+    }
+    free(scene->textures);
     free(scene->planes);
     free(scene);
 }

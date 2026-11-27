@@ -1,6 +1,7 @@
 #include "imagen_avs.h"
 
 #include <errno.h>
+#include <stdlib.h>
 #include <stdint.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -112,4 +113,80 @@ int avs_mostrar(const char* nombre) {
     }
 
     return WIFEXITED(estado) && WEXITSTATUS(estado) == 0;
+}
+// Lee un entero de 32 bits en orden big-endian
+static int leer_entero_32(FILE* archivo, uint32_t* valor) {
+    unsigned char bytes[4];
+
+    if (fread(bytes, 1, sizeof(bytes), archivo) != sizeof(bytes)) {
+        return 0;
+    }
+
+    *valor = ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) |
+             ((uint32_t)bytes[2] << 8)  |  (uint32_t)bytes[3];
+    return 1;
+}
+
+Textura* avs_leer(const char* nombre) {
+    if (nombre == NULL || nombre[0] == '\0') {
+        return NULL;
+    }
+
+    FILE* archivo = fopen(nombre, "rb");
+
+    if (archivo == NULL) {
+        return NULL;
+    }
+
+    // Cabecera: 4 bytes de ancho (THres) y 4 bytes de alto (TVres)
+    uint32_t ancho, alto;
+
+    if (!leer_entero_32(archivo, &ancho) || !leer_entero_32(archivo, &alto) ||
+        ancho == 0 || alto == 0 || (size_t)ancho > SIZE_MAX / 3 / sizeof(double) / alto) {
+        fclose(archivo);
+        return NULL;
+    }
+
+    size_t cantidad = (size_t)ancho * alto;
+    Textura* textura = malloc(sizeof *textura);
+    double* texeles = malloc(cantidad * 3 * sizeof *texeles);
+
+    if (textura == NULL || texeles == NULL) {
+        free(textura);
+        free(texeles);
+        fclose(archivo);
+        return NULL;
+    }
+
+    // Cada texel: A, R, G, B (un byte cada uno). El alfa se ignora.
+    for (size_t k = 0; k < cantidad; k++) {
+        unsigned char pixel[4];
+
+        if (fread(pixel, 1, sizeof(pixel), archivo) != sizeof(pixel)) {
+            free(textura);
+            free(texeles);
+            fclose(archivo);
+            return NULL;
+        }
+
+        texeles[3 * k]     = pixel[1] / 255.0;
+        texeles[3 * k + 1] = pixel[2] / 255.0;
+        texeles[3 * k + 2] = pixel[3] / 255.0;
+    }
+
+    fclose(archivo);
+
+    textura->THres = ancho;
+    textura->TVres = alto;
+    textura->texeles = texeles;
+    return textura;
+}
+
+void textura_liberar(Textura* textura) {
+    if (textura == NULL) {
+        return;
+    }
+
+    free(textura->texeles);
+    free(textura);
 }

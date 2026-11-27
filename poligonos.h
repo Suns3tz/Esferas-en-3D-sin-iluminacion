@@ -1,6 +1,8 @@
 #ifndef POLYGON_H
 #define POLYGON_H
 
+#include "imagen_avs.h"   // tipo Textura
+
 #define EPSILON 0.0005
 
 // Declaración adelantada porque Polygon se referencia a sí mismo
@@ -55,6 +57,7 @@ struct Polygon {
     void (*free_data)(void* private_data);
     int* cuts;          // ids de los planos de corte
     int N_cuts;         // cuantos planos de corte tiene 
+    Textura* texture;   // textura del objeto (NULL = usa su color base)
 };
 
 
@@ -77,6 +80,8 @@ typedef struct {
 	int N_lights;
 	CutPlane* planes;   
 	int N_planes;
+	Textura** textures;   // texturas cargadas en RAM (indice = id de TEXTURE)
+	int N_textures;
 	int Count;
 } Scene;
 
@@ -100,12 +105,21 @@ typedef struct{
 	int ignored_axis;           // coordenada eliminada 0 = x, 1 = y, 2 = z
 	double* u;
 	double* v;
+	// Textura: rectangulo desde la esquina base (se calcula en tiempo de carga)
+	Vector tex_P0;              // esquina base (x0, y0, z0)
+	Vector tex_U;               // vector unitario a lo ancho
+	Vector tex_V;               // vector unitario a lo alto
+	double tex_w;               // ancho del rectangulo
+	double tex_h;               // alto del rectangulo
 } PolygonData;
 
 typedef struct{
 	Vector center;
 	double radio;
 	double A, B, C, D;
+	// Textura: rectangulo que encierra al disco (se calcula en tiempo de carga)
+	Vector tex_d1;      // vector unitario a lo ancho (en el plano)
+	Vector tex_d2;      // vector unitario a lo alto (en el plano)
 } DiskData;
 
 typedef struct{
@@ -113,6 +127,12 @@ typedef struct{
 	Vector foco2;
 	double R;           
 	double A, B, C, D;  
+	// Textura: rectangulo que encierra a la elipse (se calcula en tiempo de carga)
+	Vector tex_C;       // centro (punto medio entre los focos)
+	Vector tex_d1;      // vector unitario a lo ancho (uno de los ejes de la elipse)
+	Vector tex_d2;      // vector unitario a lo alto (el eje que apunta mas hacia arriba)
+	double tex_a;       // semieje a lo ancho
+	double tex_b;       // semieje a lo alto
 } EllipseData;
 
 typedef struct {
@@ -140,6 +160,12 @@ int polygon_intersect
 
 Vector normal_polygon(Vector* point, void* private_data);
 
+// Texel de la textura en el punto del poligono
+RGB polygon_texel(Vector* point, void* private_data, Textura* textura);
+
+// Texel de la textura en las coordenadas (u, v) entre 0 y 1 (u: ancho, v: alto desde abajo)
+RGB texel_uv(Textura* textura, double u, double v);
+
 Polygon* create_polygon(int id, Vector* vertices, int n, RGB color, double Kd, double Ka, double Kn, double Ks, int n_reflejos, double O1, double O2, double O3);
 
 Polygon* create_cylinder(int id, Vector base, Vector Q, double radio, double b, double f,
@@ -166,6 +192,8 @@ int disk_intersect
 
 Vector normal_disk(Vector* point, void* private_data);
 
+RGB disk_texel(Vector* point, void* private_data, Textura* textura);
+
 Polygon* create_disk(int id, Vector center, double radio, Vector normal,
                      RGB color, double Kd, double Ka, double Kn, double Ks,
                      int n_reflejos, double O1, double O2, double O3);
@@ -176,6 +204,8 @@ int ellipse_intersect
 	Intersection* intersection);
 
 Vector normal_ellipse(Vector* point, void* private_data);
+
+RGB ellipse_texel(Vector* point, void* private_data, Textura* textura);
 
 Polygon* create_ellipse(int id, Vector foco1, Vector foco2, double R,
                         Vector normal, RGB color,

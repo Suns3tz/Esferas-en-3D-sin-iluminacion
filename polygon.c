@@ -92,6 +92,45 @@ Polygon* create_polygon(int id, Vector* vertices, int n, RGB color, double Kd, d
 		}
 	}
 
+	// ---------- Textura: rectangulo desde la esquina base (tiempo de carga) ----------
+	// Esquina base (x0, y0, z0) = primer VERTEX (la escoge el disenador).
+	// Rectangulo P0, P1, P2, P3:  U = (P1 - P0) / w,  V = (P3 - P0) / h
+	// (P3 es el ultimo vertice)
+	Vector Pn = vertices[n - 1];
+
+	double lu = sqrt(ux * ux + uy * uy + uz * uz);
+	Vector U = {ux / lu, uy / lu, uz / lu};
+
+	double hx = Pn.x - P0.x;
+	double hy = Pn.y - P0.y;
+	double hz = Pn.z - P0.z;
+	double lv = sqrt(hx * hx + hy * hy + hz * hz);
+	Vector V = {hx / lv, hy / lv, hz / lv};
+
+	// Poligono arbitrario: se encierra en un rectangulo buscando las
+	// coordenadas maximas y minimas de entre todos los vertices
+	double umin = 0.0, umax = 0.0, vmin = 0.0, vmax = 0.0;
+	for (int k = 1; k < n; k++) {
+		double dx = vertices[k].x - P0.x;
+		double dy = vertices[k].y - P0.y;
+		double dz = vertices[k].z - P0.z;
+		double du = dx * U.x + dy * U.y + dz * U.z;
+		double dv = dx * V.x + dy * V.y + dz * V.z;
+		umin = fmin(umin, du);
+		umax = fmax(umax, du);
+		vmin = fmin(vmin, dv);
+		vmax = fmax(vmax, dv);
+	}
+
+	// Esquina base del rectangulo (en un rectangulo es el mismo P0), w y h
+	polygon->tex_P0.x = P0.x + umin * U.x + vmin * V.x;
+	polygon->tex_P0.y = P0.y + umin * U.y + vmin * V.y;
+	polygon->tex_P0.z = P0.z + umin * U.z + vmin * V.z;
+	polygon->tex_U = U;
+	polygon->tex_V = V;
+	polygon->tex_w = umax - umin;
+	polygon->tex_h = vmax - vmin;
+
 	obj->id = id;
 	obj->color = color;
 	obj->next_p = NULL;
@@ -196,4 +235,39 @@ Vector normal_polygon(Vector* point, void* private_data){
 	PolygonData* polygon = (PolygonData*)private_data;
 	Vector normal = {polygon->A, polygon->B, polygon->C};
 	return normal;
+}
+
+// Texel de la textura en el punto (xi, yi, zi) del poligono
+RGB polygon_texel(Vector* point, void* private_data, Textura* textura){
+	PolygonData* polygon = (PolygonData*)private_data;
+
+	double dx = point->x - polygon->tex_P0.x;
+	double dy = point->y - polygon->tex_P0.y;
+	double dz = point->z - polygon->tex_P0.z;
+
+	// w' = (xi - x0, yi - y0, zi - z0) . U
+	// h' = (xi - x0, yi - y0, zi - z0) . V
+	double w_prima = dx * polygon->tex_U.x + dy * polygon->tex_U.y + dz * polygon->tex_U.z;
+	double h_prima = dx * polygon->tex_V.x + dy * polygon->tex_V.y + dz * polygon->tex_V.z;
+
+	// j = (w' / w) * THres     i = (h' / h) * TVres
+	return texel_uv(textura, w_prima / polygon->tex_w, h_prima / polygon->tex_h);
+}
+
+// Texel en (u, v): j = u * THres, i = v * TVres
+RGB texel_uv(Textura* textura, double u, double v){
+	int j = (int)(u * textura->THres);
+	int i = (int)(v * textura->TVres);
+
+	// Limitar a la matriz (en el borde u = 1 daria j = THres)
+	if (j < 0) j = 0;
+	if (j > (int)textura->THres - 1) j = textura->THres - 1;
+	if (i < 0) i = 0;
+	if (i > (int)textura->TVres - 1) i = textura->TVres - 1;
+
+	// i = 0 es abajo, pero el .avs guarda primero la fila de arriba
+	int fila = (int)textura->TVres - 1 - i;
+
+	double* texel = &textura->texeles[3 * ((size_t)fila * textura->THres + j)];
+	return (RGB){texel[0], texel[1], texel[2]};
 }

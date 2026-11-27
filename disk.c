@@ -30,6 +30,20 @@ Polygon* create_disk(int id, Vector center, double radio, Vector normal, RGB col
 
 	disk->D = -(disk->A * center.x + disk->B * center.y + disk->C * center.z);
 
+	// Textura: d1 y d2 unitarios y perpendiculares en el plano del disco.
+	// d2 (alto) = el eje y proyectado en el plano; si el disco es horizontal, el eje z.
+	Vector N = {disk->A, disk->B, disk->C};
+	Vector arriba = (fabs(N.y) < 0.99) ? (Vector){0, 1, 0} : (Vector){0, 0, 1};
+	double p = arriba.x * N.x + arriba.y * N.y + arriba.z * N.z;
+	Vector d2 = {arriba.x - p * N.x, arriba.y - p * N.y, arriba.z - p * N.z};
+	double l2 = sqrt(d2.x * d2.x + d2.y * d2.y + d2.z * d2.z);
+	d2.x /= l2; d2.y /= l2; d2.z /= l2;
+	// d1 (ancho) = N x d2: visto desde el lado de la normal, d1 apunta a la derecha
+	disk->tex_d1 = (Vector){N.y * d2.z - N.z * d2.y,
+	                        N.z * d2.x - N.x * d2.z,
+	                        N.x * d2.y - N.y * d2.x};
+	disk->tex_d2 = d2;
+
 	obj->id = id;
 	obj->color = color;
 	obj->next_p = NULL;
@@ -92,4 +106,20 @@ Vector normal_disk(Vector* point, void* private_data){
 	DiskData* disk = (DiskData*)private_data;
 	Vector normal = {disk->A, disk->B, disk->C};
 	return normal;
+}
+
+// Texel en el punto del disco (mapeo plano: el disco encerrado en un cuadrado de 2R x 2R)
+RGB disk_texel(Vector* point, void* private_data, Textura* textura){
+	DiskData* disk = (DiskData*)private_data;
+
+	// W = Pi - C
+	double wx = point->x - disk->center.x;
+	double wy = point->y - disk->center.y;
+	double wz = point->z - disk->center.z;
+
+	// u = (W . d1 + R) / 2R     v = (W . d2 + R) / 2R
+	double u = (wx * disk->tex_d1.x + wy * disk->tex_d1.y + wz * disk->tex_d1.z + disk->radio) / (2.0 * disk->radio);
+	double v = (wx * disk->tex_d2.x + wy * disk->tex_d2.y + wz * disk->tex_d2.z + disk->radio) / (2.0 * disk->radio);
+
+	return texel_uv(textura, u, v);
 }

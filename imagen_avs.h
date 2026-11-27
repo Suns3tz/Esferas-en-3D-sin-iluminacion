@@ -15,4 +15,19 @@ int avs_cerrar(FILE* archivo);
 // Abre ImageMagick y espera hasta que se cierre el visor
 int avs_mostrar(const char* nombre);
 
+// ---------- Texturas ----------
+// Matriz de THres x TVres texeles en memoria, la fila de arriba primero
+// (igual que en el .avs). Cada canal va de 0.0 a 1.0.
+typedef struct {
+    unsigned int THres;   // ancho
+    unsigned int TVres;   // alto
+    double* texeles;      // THres * TVres * 3 valores: R, G, B
+} Textura;
+
+// Lee un .avs completo a memoria. Devuelve NULL si no se puede leer.
+Textura* avs_leer(const char* nombre);
+
+// Libera la textura y sus texeles
+void textura_liberar(Textura* textura);
+
 #endif
