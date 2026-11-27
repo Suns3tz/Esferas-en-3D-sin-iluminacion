@@ -1,94 +1,110 @@
+# Escena: objetos frente a un espejo, con planos de corte
+#
+# SPHERE   x y z radio  r g b  Kd Ka Kn Ks  N_Reflejos O1 O2 [O3]
+# CYLINDER bx by bz  qx qy qz  radio B F  r g b  Kd Ka Kn Ks  N_Reflejos O1 O2 [O3]
+# CONE     vx vy vz  qx qy qz  m n B F  r g b  Kd Ka Kn Ks  N_Reflejos O1 O2 [O3]
+# DISK     x y z radio  nx ny nz  r g b  Kd Ka Kn Ks  [N_Reflejos O1 O2 [O3]]
+# ELLIPSE  x1 y1 z1  x2 y2 z2  R  nx ny nz  r g b  Kd Ka Kn Ks  [N_Reflejos O1 O2 [O3]]
+# POLYGON  r g b  Kd Ka Kn Ks  N  N_Reflejos O1 O2 [O3]   + N lineas VERTEX x y z
+# PLANE    id A B C D        -> plano de corte Ax + By + Cz + D = 0
+# CUTS     n id1 id2 ...     -> planos que cortan al objeto de la linea anterior
+#                               (positivo = se descarta, negativo = existe)
+
 RES 1300 760
-EYE 0.0 0.0 -500.0
-BACKGROUND 0.02 0.04 0.12
-LIGHT_AMB 0.35
-LIGHT -220.0 180.0 -150.0 5.0 1.0 0.005 0.0
-LIGHT  220.0 180.0 -150.0 5.0 1.0 0.005 0.0
+EYE 0.0 150.0 -600.0
+BACKGROUND 0.03 0.03 0.06
+LIGHT_AMB 0.22
+# Luz principal al frente, arriba de la camara
+LIGHT   60.0 380.0 -450.0 1.5 1.0 0.0004 0.0
+# Relleno tenue, tambien al frente, desde la izquierda
+LIGHT -400.0 200.0 -350.0 0.4 1.0 0.0    0.0
 
-# Esfera roja mate con brillo especular suave (N_Reflejos = 0, O1 = 1.0, O2 = 0.0)
-SPHERE -140.0 -20.0 60.0 55.0  0.9 0.15 0.15  0.8 0.3  24.0 0.4  0  1.0 0.0
+# ---------- Planos de corte ----------
+# Todos pasan por el centro de su objeto y quitan la parte de enfrente-al-lado,
+# en diagonal, para que el corte se vea de frente y de medio lado.
+# 0: esfera abierta hacia arriba y hacia adelante (como un tazon inclinado)
+PLANE 0   0.4 1 -0.6 240
+# 1: cilindro con la tapa cortada en diagonal hacia adelante
+PLANE 1   0.3 1 -0.8 161
+# 2: cono sin la parte de enfrente-derecha
+PLANE 2   1 0 -1 195
+# 3: piramide truncada con un corte inclinado hacia adelante
+PLANE 3   0 1 -0.7 95
+# 4: disco cortado en diagonal (queda la mitad de arriba-derecha)
+PLANE 4   -1 -1 0 105
+# 5: elipse cortada en diagonal (sin la parte de abajo-derecha)
+PLANE 5   1 -0.6 0 -316
 
-# Esfera verde semiespejo (N_Reflejos = 2, O1 = 0.5, O2 = 0.5)
-SPHERE   20.0 -30.0 40.0 50.0  0.15 0.85 0.3  0.7 0.3  48.0 0.6  2  0.5 0.5
+# ---------- Espejo ----------
+# Un solo espejo detras de los objetos (N_Reflejos = 3, O1 = 0.05, O2 = 0.95)
+POLYGON 0.85 0.85 0.90  0.4 0.2  64 0.8  4  3  0.05 0.95
+VERTEX -420 -100 550
+VERTEX -420  700 550
+VERTEX  420  700 550
+VERTEX  420 -100 550
 
-# Esfera azul espejo casi puro (N_Reflejos = 3, O1 = 0.1, O2 = 0.9)
-SPHERE  150.0 -10.0 70.0 45.0  0.2 0.4 0.95   0.5 0.2  64.0 0.8  3  0.1 0.9
+# Pared detras del espejo
+POLYGON 0.40 0.37 0.33  0.8 0.4  5 0.0  4  0  1.0 0.0
+VERTEX -1500 -100 551
+VERTEX -1500 1000 551
+VERTEX  1500 1000 551
+VERTEX  1500 -100 551
 
-# Cilindro vertical dorado/ámbar acotado de y = -90 a y = 90 (b = -90, f = 90)
-# bx   by    bz     qx   qy   qz   radio  b      f     r     g     b_col  Kd   Ka   Kn    Ks   n_ref  O1   O2
-CYLINDER -75.0 0.0  30.0   0.0  1.0  0.0  22.0  -90.0  90.0  0.95  0.75  0.20   0.7  0.25 40.0  0.6  2      0.6  0.4
+# Pared detras de la camara: aparece en los espejos
+POLYGON 0.30 0.32 0.40  0.8 0.4  5 0.0  4  0  1.0 0.0
+VERTEX -1500 -100 -700
+VERTEX  1500 -100 -700
+VERTEX  1500 1000 -700
+VERTEX -1500 1000 -700
 
-# Cilindro inclinado cian/turquesa semireflectivo acotado de 0 a 120 a lo largo de Q
-# bx    by     bz     qx    qy    qz    radio  b     f      r     g     b_col  Kd   Ka   Kn    Ks   n_ref  O1   O2
-CYLINDER 85.0 -70.0 20.0   0.35  0.90  0.25  18.0   0.0   120.0  0.15  0.80  0.85   0.6  0.25 56.0  0.7  2      0.35 0.65
+# Piso oscuro, mate
+POLYGON 0.28 0.26 0.30  0.8 0.4  10 0.1  4  0  1.0 0.0
+VERTEX -1500 -100 -700
+VERTEX -1500 -100  551
+VERTEX  1500 -100  551
+VERTEX  1500 -100 -700
 
-# Espejo grande al fondo (en z = 180) con N = 4 vértices y N_Reflejos = 3
-POLYGON 0.7 0.7 0.8  0.4 0.2  64.0 0.7  4  3  0.1 0.9
-VERTEX -260.0  150.0 180.0
-VERTEX  260.0  150.0 180.0
-VERTEX  260.0 -150.0 180.0
-VERTEX -260.0 -150.0 180.0
+# ---------- Objetos ----------
+# Reflejan un poco (O2 = 0.1): esfera, cilindro y piramide. Mates: cono, disco y elipse
 
-# Panel espejo lateral izquierdo con N = 4 vértices y N_Reflejos = 3
-POLYGON 0.8 0.8 0.85 0.4 0.2  64.0 0.7  4  5  0.1 0.9
-VERTEX -320.0  140.0 170.0
-VERTEX -270.0  140.0  20.0
-VERTEX -270.0 -140.0  20.0
-VERTEX -320.0 -140.0 170.0
+# Esfera cortada en diagonal: se ve su interior
+SPHERE -300 -30 150 65   0.90 0.20 0.20  0.8 0.4  40 0.5  2  0.9 0.1
+CUTS 1  0
 
-# Cono naranja entre el espejo lateral y la esfera roja. Punta en y=65, extremo ancho en y=-60, radio final=32.5.
-CONE -225 65 55   0 -1 0   100 26   0 125   0.95 0.32 0.04   0.65 0.25 32 0.35   1 0.85 0.15 0.0
+# Cilindro: la tapa cortada en diagonal mira hacia adelante
+CYLINDER -170 -100 150   0 1 0   35   0 170   0.95 0.75 0.20  0.8 0.4  40 0.5  2  0.9 0.1
+CUTS 1  1
 
-# Cono violeta detrás del cubo. La punta sobresale por encima de él. Punta en y=78, extremo ancho en y=-52, radio final=28.6.
-CONE -30 78 65   0 -1 0   100 22   0 130   0.65 0.12 0.90   0.70 0.30 36 0.35   1 0.90 0.10 0.0
+# Cono (punta arriba): sin la parte de enfrente-derecha, se ve su interior
+CONE -45 80 150   0 -1 0   100 40   0 180   0.30 0.80 0.35  0.8 0.4  30 0.4  0  1.0 0.0
+CUTS 1  2
 
-# Cubo de vidrio celeste, girado alrededor de Y para ver dos caras.
-# Material por cara: 6 % color local, 4 % reflejo, 90 % transmisión.
+# Piramide de base cuadrada (4 poligonos) truncada con un corte inclinado
+POLYGON 0.55 0.45 0.90  0.8 0.4  30 0.4  3  2  0.9 0.1
+VERTEX  30 -100 100
+VERTEX  85   90 150
+VERTEX 140 -100 100
+CUTS 1  3
+POLYGON 0.55 0.45 0.90  0.8 0.4  30 0.4  3  2  0.9 0.1
+VERTEX 140 -100 100
+VERTEX  85   90 150
+VERTEX 140 -100 200
+CUTS 1  3
+POLYGON 0.55 0.45 0.90  0.8 0.4  30 0.4  3  2  0.9 0.1
+VERTEX 140 -100 200
+VERTEX  85   90 150
+VERTEX  30 -100 200
+CUTS 1  3
+POLYGON 0.55 0.45 0.90  0.8 0.4  30 0.4  3  2  0.9 0.1
+VERTEX  30 -100 200
+VERTEX  85   90 150
+VERTEX  30 -100 100
+CUTS 1  3
 
-# Cara frontal
-POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.70
-VERTEX -48 -55.78 -108
-VERTEX -48  15.78 -108
-VERTEX  16  15.78  -76
-VERTEX  16 -55.78  -76
+# Disco de pie cortado en diagonal
+DISK 205 -100 150 70   0.3 0 -1   0.20 0.70 0.90  0.8 0.4  30 0.4
+CUTS 1  4
 
-# Cara derecha
-POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.70
-VERTEX  16 -55.78 -76
-VERTEX  16  15.78 -76
-VERTEX -16  15.78 -12
-VERTEX -16 -55.78 -12
-
-# Cara posterior
-POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.70
-VERTEX -16 -55.78 -12
-VERTEX -16  15.78 -12
-VERTEX -80  15.78 -44
-VERTEX -80 -55.78 -44
-
-# Cara izquierda
-POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.70
-VERTEX -80 -55.78  -44
-VERTEX -80  15.78  -44
-VERTEX -48  15.78 -108
-VERTEX -48 -55.78 -108
-
-# Cara superior
-POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.70
-VERTEX -48 15.78 -108
-VERTEX -80 15.78  -44
-VERTEX -16 15.78  -12
-VERTEX  16 15.78  -76
-
-# Cara inferior
-POLYGON 0.18 0.75 0.95   0.55 0.25 48 0.45   4 2   0.06 0.04 0.70
-VERTEX -48 -55.78 -108
-VERTEX  16 -55.78  -76
-VERTEX -16 -55.78  -12
-VERTEX -80 -55.78  -44
-
-# Base de cobre bajo el cono naranja
-DISK -225 -60 55  44  0 1 0  0.66 0.32 0.15  0.65 0.25 36 0.35  1 0.80 0.20 0.00
-
-# Elipse plateada alrededor de la esfera azul
-ELLIPSE 98 -10 70  202 -10 70  150  0 1 -0.55  0.65 0.76 0.88  0.60 0.25 48 0.45  2 0.75 0.25 0.00
+# Elipse vertical cortada en diagonal
+ELLIPSE 310 -60 150   310 40 150   160   0 0 -1   0.95 0.55 0.15  0.8 0.4  30 0.4
+CUTS 1  5

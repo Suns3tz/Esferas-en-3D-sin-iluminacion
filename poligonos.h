@@ -53,7 +53,14 @@ struct Polygon {
     Vector* point,
     void* private_data);
     void (*free_data)(void* private_data);
+    int* cuts;          // ids de los planos de corte
+    int N_cuts;         // cuantos planos de corte tiene 
 };
+
+
+typedef struct {
+	double A, B, C, D;
+} CutPlane;
 
 typedef struct {
 	double light_Ip;
@@ -68,6 +75,8 @@ typedef struct {
 	Polygon* head;
 	Light** lights;
 	int N_lights;
+	CutPlane* planes;   
+	int N_planes;
 	int Count;
 } Scene;
 

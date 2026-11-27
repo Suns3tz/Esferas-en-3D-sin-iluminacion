@@ -18,6 +18,54 @@ void scene_add_object(Scene* scene, Polygon* obj);
 Intersection* First_Intersection(Vector* a, Vector* b, Scene* scene);
 RGB* De_Que_Color(Vector a, Vector b, Scene* scene, int rebotes);
 
+// Guarda el plano en la posicion id de la lista de la escena. Normaliza A, B, C, D
+static int agregar_plano(Scene* scene, int id, double A, double B, double C, double D){
+	double L = sqrt(A * A + B * B + C * C);
+	if (id < 0 || L < EPSILON) {
+		return 0;
+	}
+
+	if (id >= scene->N_planes) {
+		CutPlane* nuevos = realloc(scene->planes, (id + 1) * sizeof(CutPlane));
+		if (!nuevos) return 0;
+		// Los ids que no se definan quedan en 0, que no corta nada
+		for (int k = scene->N_planes; k <= id; k++) {
+			nuevos[k] = (CutPlane){0.0, 0.0, 0.0, 0.0};
+		}
+		scene->planes = nuevos;
+		scene->N_planes = id + 1;
+	}
+
+	scene->planes[id] = (CutPlane){A / L, B / L, C / L, D / L};
+	return 1;
+}
+
+// Lee los CUTS y le asigna esos planos al objeto
+static void leer_cortes(Scene* scene, Polygon* obj, const char* line){
+	int n, leidos;
+	if (sscanf(line, "%*s %d%n", &n, &leidos) != 1 || n <= 0) {
+		return;
+	}
+	line += leidos;
+
+	int* cuts = realloc(obj->cuts, (obj->N_cuts + n) * sizeof(int));
+	if (!cuts) return;
+	obj->cuts = cuts;
+
+	for (int k = 0; k < n; k++) {
+		int id;
+		if (sscanf(line, "%d%n", &id, &leidos) != 1) {
+			break;              
+		}
+		line += leidos;
+
+		if (id < 0 || id >= scene->N_planes) {
+			continue;           
+		}
+		obj->cuts[obj->N_cuts++] = id;
+	}
+}
+
 Scene* load_scene(const char* file_name){
 	FILE* file = fopen(file_name, "r");
 	if (!file) {
@@ -28,12 +76,17 @@ Scene* load_scene(const char* file_name){
 	Scene* scene = create_scene();
 	
 	char line[256];
+	Polygon* ultimo = NULL;   
 	while(fgets(line, sizeof(line), file)){
 		if(line[0] == '#' || line[0] == '\n' || line[0] == '\r') continue;
-		
+
 		char keyword[32];
 		sscanf(line, "%s", keyword);
-		
+		int count_antes = scene->Count;
+		if (strcmp(keyword, "CUTS") != 0) {
+			ultimo = NULL;    
+		}
+
 		if(strcmp(keyword, "RES") == 0){
 			sscanf(line, "%*s %d %d",&WIDTH,&HEIGHT);
 		}
@@ -81,7 +134,6 @@ Scene* load_scene(const char* file_name){
 				&color.R, &color.G, &color.B, &Kd, &Ka, &Kn, &Ks, &n_reflejos, &O1, &O2, &O3);
 
 			if (parsed != 14 && parsed != 17 && parsed != 18) {
-				fprintf(stderr, "Formato DISK invalido: %s", line);
 				continue;
 			}
 
@@ -104,7 +156,6 @@ Scene* load_scene(const char* file_name){
 				&Kd, &Ka, &Kn, &Ks, &n_reflejos, &O1, &O2, &O3);
 
 			if (parsed != 17 && parsed != 20 && parsed != 21) {
-				fprintf(stderr, "Formato ELLIPSE invalido: %s", line);
 				continue;
 			}
 
@@ -186,6 +237,23 @@ Scene* load_scene(const char* file_name){
 				fprintf(stderr, "No se pudo crear el cono: %s", line);
 			}
 		}
+		
+		else if (strcmp(keyword, "PLANE") == 0) {
+			int id;
+			double A, B, C, D;
+			if (sscanf(line, "%*s %d %lf %lf %lf %lf", &id, &A, &B, &C, &D) == 5) {
+				agregar_plano(scene, id, A, B, C, D);
+			}
+		}
+		else if (strcmp(keyword, "CUTS") == 0) {
+			if (ultimo) {
+				leer_cortes(scene, ultimo, line);
+			}
+		}
+
+		if (scene->Count != count_antes) {
+			ultimo = scene->head;
+		}
 	}
 	fclose(file);
 	return scene;
@@ -197,11 +265,15 @@ Scene* create_scene(){
 	scene->head = NULL;
 	scene->lights = NULL;
 	scene->N_lights = 0;
+	scene->planes = NULL;
+	scene->N_planes = 0;
 	scene->Count = 0;
 	return scene;
 }
 
 void scene_add_object(Scene* scene, Polygon* obj){
+	obj->cuts = NULL;      
+	obj->N_cuts = 0;
 	obj->next_p = scene->head;
 	scene->head = obj;
 	scene->Count++;
@@ -334,6 +406,16 @@ RGB* De_Que_Color(Vector a, Vector b, Scene* scene, int rebotes){
 	}
 }
 
+static int check_cut_planes(Polygon* obj, Scene* scene, Vector P){
+	for (int k = 0; k < obj->N_cuts; k++) {
+		CutPlane* p = &scene->planes[obj->cuts[k]];
+		if (p->A * P.x + p->B * P.y + p->C * P.z + p->D > EPSILON) {
+			return 0;
+		}
+	}
+	return 1;
+}
+
 Intersection* First_Intersection(Vector* a, Vector* b, Scene* scene){
 	Intersection* interseccion;
 	Intersection actual;
@@ -349,6 +431,18 @@ Intersection* First_Intersection(Vector* a, Vector* b, Scene* scene){
 	Polygon* current = scene->head;
 	while (current != NULL) {
 		int hay = current->calculate_intersection(current->private_data, &ray, &actual);
+
+		if (hay && !check_cut_planes(current, scene, actual.point)) {
+			double t_corte = actual.t + EPSILON;
+			Ray resto = ray;
+			resto.origin.x = a->x + t_corte * b->x;
+			resto.origin.y = a->y + t_corte * b->y;
+			resto.origin.z = a->z + t_corte * b->z;
+			hay = current->calculate_intersection(current->private_data, &resto, &actual)
+			      && check_cut_planes(current, scene, actual.point);
+			actual.t += t_corte;   
+		}
+
 		if (hay && actual.t < tmin && actual.t > EPSILON) {
 			tmin = actual.t;	
 			actual.object = current;
@@ -381,11 +475,13 @@ static void liberar_escena(Scene* scene) {
         Polygon* siguiente = actual->next_p;
 
         actual->free_data(actual->private_data);
+        free(actual->cuts);
         free(actual);
 
         actual = siguiente;
     }
 
+    free(scene->planes);
     free(scene);
 }
 
