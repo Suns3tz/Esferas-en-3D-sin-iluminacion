@@ -2,5 +2,4 @@
 *.o
 raytracer
 
-# Imagen generada por el render
-*.avs
+
