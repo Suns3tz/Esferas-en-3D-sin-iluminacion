@@ -12,6 +12,12 @@ int HEIGHT = 0;
 RGB background = {0.0, 0.0, 0.0};
 Vector eye = {0.0, 0.0, 0.0};
 
+// Para antialiasing:
+//Nivel 1: 3 x 3 puntos. Nivel 3: hasta 9 x 9 puntos por pixel.
+#define AA_NIVEL_MAX 3
+#define AA_UMBRAL 0.10
+#define AA_PASOS (1 << AA_NIVEL_MAX)
+
 // Prototipos
 Scene* create_scene();
 void scene_add_object(Scene* scene, Polygon* obj);
@@ -485,6 +491,82 @@ static void liberar_escena(Scene* scene) {
     free(scene);
 }
 
+typedef struct {
+    Scene* escena;
+    double x0, y0;       // Esquina inferior izquierda del pixel en z = 0
+    double ancho, alto;  // Dimensiones del pixel en ese plano
+    unsigned char usado[AA_PASOS + 1][AA_PASOS + 1];
+    RGB colores[AA_PASOS + 1][AA_PASOS + 1];
+} PixelAA;
+
+// Las coordenadas enteras permiten reconocer esquinas compartidas.
+static int muestra_aa(PixelAA* p, int x, int y, RGB* salida) {
+    if (!p->usado[y][x]) {
+        double dx = p->x0 + p->ancho * x / AA_PASOS - eye.x;
+        double dy = p->y0 + p->alto  * y / AA_PASOS - eye.y;
+        double dz = -eye.z;
+        double longitud = sqrt(dx*dx + dy*dy + dz*dz);
+        if (!isfinite(longitud) || longitud <= 0.0) return 0;
+
+        Vector direccion = {dx / longitud, dy / longitud, dz / longitud};
+        RGB* color = De_Que_Color(eye, direccion, p->escena, 5);
+        if (!color) return 0;
+        p->colores[y][x] = *color;
+        if (color != &background) free(color);
+        p->usado[y][x] = 1;
+    }
+    *salida = p->colores[y][x];
+    return 1;
+}
+
+static int esquinas_distintas(const RGB c[4]) {
+    for (int i = 0; i < 4; i++) {
+        for (int j = i + 1; j < 4; j++) {
+            double dr = c[i].R - c[j].R;
+            double dg = c[i].G - c[j].G;
+            double db = c[i].B - c[j].B;
+            if (dr*dr + dg*dg + db*db > AA_UMBRAL * AA_UMBRAL) return 1;
+        }
+    }
+    return 0;
+}
+
+static RGB promedio_cuatro(const RGB c[4]) {
+    RGB suma = {0.0, 0.0, 0.0};
+    for (int i = 0; i < 4; i++) {
+        suma.R += c[i].R;
+        suma.G += c[i].G;
+        suma.B += c[i].B;
+    }
+    return (RGB){suma.R / 4.0, suma.G / 4.0, suma.B / 4.0};
+}
+
+// Nivel 0 es el pixel completo. Siempre se visitan sus cuatro cuadrantes.
+static int evaluar_region(PixelAA* p, int x, int y, int lado, int nivel, RGB* salida) {
+    RGB colores[4];
+    if (nivel > 0) {
+        if (!muestra_aa(p, x,        y,        &colores[0]) ||
+            !muestra_aa(p, x + lado, y,        &colores[1]) ||
+            !muestra_aa(p, x,        y + lado, &colores[2]) ||
+            !muestra_aa(p, x + lado, y + lado, &colores[3])) return 0;
+
+        if (nivel == AA_NIVEL_MAX || !esquinas_distintas(colores)) {
+            *salida = promedio_cuatro(colores);
+            return 1;
+        }
+    }
+
+    int mitad = lado / 2;
+    for (int fila = 0; fila < 2; fila++) {
+        for (int col = 0; col < 2; col++) {
+            if (!evaluar_region(p, x + col * mitad, y + fila * mitad, mitad, nivel + 1, &colores[2 * fila + col]))
+				return 0;
+        }
+    }
+    *salida = promedio_cuatro(colores);
+    return 1;
+}
+
 int main(void) {
     Scene* scene = load_scene("scene.txt");
 
@@ -511,9 +593,8 @@ int main(void) {
     double ymin = -altura_ventana / 2.0;
     double ymax =  altura_ventana / 2.0;
 
-    double xe = eye.x;
-    double ye = eye.y;
-    double ze = eye.z;
+    double ancho_pixel = (xmax - xmin) / Hres;
+    double alto_pixel = (ymax - ymin) / Vres;
 
     // Verificar el tamaño antes de reservar el framebuffer
     if ((size_t)Hres > SIZE_MAX / (size_t)Vres) {
@@ -538,47 +619,23 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
-    // Recorrido
-    for (int i = 0; i < Hres; i++) {
-        for (int j = 0; j < Vres; j++) {
-
-            double xw = ((i + 0.5) / Hres) * (xmax - xmin) + xmin;
-
-            double yw = ((j + 0.5) / Vres) * (ymax - ymin) + ymin;
-
-            double zw = 0.0;
-
-            double dx = xw - xe;
-            double dy = yw - ye;
-            double dz = zw - ze;
-
-            double L = sqrt(dx * dx + dy * dy + dz * dz);
-
-            if (!isfinite(L) || L <= 0.0) {
-                fprintf(stderr, "No se pudo calcular un rayo valido.\n");
+    PixelAA pixel;
+    pixel.escena = scene;
+    pixel.ancho = ancho_pixel;
+    pixel.alto = alto_pixel;
+    for (int j = 0; j < Vres; j++) {
+        pixel.y0 = ymin + j * alto_pixel;
+        size_t fila = (size_t)(Vres - 1 - j); // AVS comienza por arriba
+        for (int i = 0; i < Hres; i++) {
+            pixel.x0 = xmin + i * ancho_pixel;
+            memset(pixel.usado, 0, sizeof pixel.usado);
+            size_t indice = fila * (size_t)Hres + (size_t)i;
+            if (!evaluar_region(&pixel, 0, 0, AA_PASOS, 0, &framebuffer[indice])) {
+                fprintf(stderr, "No se pudo calcular una muestra del pixel (%d, %d).\n", i, j);
                 free(framebuffer);
                 liberar_escena(scene);
                 return EXIT_FAILURE;
             }
-
-            double xd = dx / L;
-            double yd = dy / L;
-            double zd = dz / L;
-
-            Vector direccion = {xd, yd, zd};
-			int rebotes_iniciales = 5; //Limite de rebotes, 5
-            RGB* color = De_Que_Color(eye, direccion, scene, rebotes_iniciales);
-
-            // j = 0 corresponde a ymin: la parte inferior.
-            // AVS guarda primero la fila superior.
-            size_t fila = (size_t)(Vres - 1 - j);
-
-            size_t indice = fila * (size_t)Hres + (size_t)i;
-
-            framebuffer[indice] = *color;
-			if (color != &background) {
-				free(color);
-			}
         }
     }
 
