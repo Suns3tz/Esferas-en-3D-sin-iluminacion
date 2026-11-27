@@ -1,5 +1,6 @@
 #include "poligonos.h"
 #include "imagen_avs.h"
+#include "superficies_texturadas.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
@@ -24,14 +25,6 @@ void scene_add_object(Scene* scene, Polygon* obj);
 Intersection* First_Intersection(Vector* a, Vector* b, Scene* scene);
 RGB* De_Que_Color(Vector a, Vector b, Scene* scene, int rebotes);
 
-// Guarda el plano en la posicion id de la lista de la escena. Normaliza A, B, C, D
-// Figuras que aceptan texturas: poligonos, discos y elipses
-static int tiene_texturas(Polygon* obj){
-	return obj->calculate_intersection == polygon_intersect ||
-	       obj->calculate_intersection == disk_intersect ||
-	       obj->calculate_intersection == ellipse_intersect;
-}
-
 // Texel de la textura del objeto en el punto, segun la figura
 static RGB color_textura(Polygon* obj, Vector* punto){
 	if (obj->calculate_intersection == polygon_intersect) {
@@ -43,6 +36,18 @@ static RGB color_textura(Polygon* obj, Vector* punto){
 	if (obj->calculate_intersection == ellipse_intersect) {
 		return ellipse_texel(punto, obj->private_data, obj->texture);
 	}
+	if (obj->calculate_intersection == sphere_intersect)
+		return textura_esfera(*punto, obj->private_data, obj->texture);
+	if (obj->calculate_intersection == cylinder_intersect) {
+		CylinderData* c = obj->private_data;
+		return textura_lateral(*punto, c->base, c->Q, c->b, c->f, obj->texture);
+	}
+	if (obj->calculate_intersection == cone_intersect) {
+		ConeData* c = obj->private_data;
+		return textura_lateral(*punto, c->vertice, c->Q, c->b, c->f, obj->texture);
+	}
+	if (obj->calculate_intersection == interseccion_cuadrica)
+		return textura_cuadrica(*punto, obj->private_data, obj->texture);
 	return obj->color;
 }
 
@@ -72,6 +77,11 @@ static int agregar_textura(Scene* scene, int id, const char* archivo){
 		scene->N_textures = id + 1;
 	}
 
+	if (scene->textures[id]) {
+		for (Polygon* obj = scene->head; obj; obj = obj->next_p) {
+			if (obj->texture == scene->textures[id]) obj->texture = textura;
+		}
+	}
 	textura_liberar(scene->textures[id]);   // si se repite el id, queda la ultima
 	scene->textures[id] = textura;
 	return 1;
@@ -133,13 +143,13 @@ Scene* load_scene(const char* file_name){
 	
 	Scene* scene = create_scene();
 	
-	char line[256];
+	char line[2048];
 	Polygon* ultimo = NULL;   
 	while(fgets(line, sizeof(line), file)){
 		if(line[0] == '#' || line[0] == '\n' || line[0] == '\r') continue;
 
 		char keyword[32];
-		sscanf(line, "%s", keyword);
+		if (sscanf(line, "%31s", keyword) != 1) continue;
 		int count_antes = scene->Count;
 		if (strcmp(keyword, "CUTS") != 0 && strcmp(keyword, "TEX") != 0) {
 			ultimo = NULL;    // CUTS y TEX aplican al objeto de la linea anterior
@@ -296,6 +306,11 @@ Scene* load_scene(const char* file_name){
 			}
 		}
 		
+		else if (strcmp(keyword, "QUADRIC") == 0) {
+			Polygon* obj = leer_cuadrica(scene->Count + 1, line);
+			if (obj) scene_add_object(scene, obj);
+			else fprintf(stderr, "No se pudo cargar QUADRIC: %s", line);
+		}
 		else if (strcmp(keyword, "PLANE") == 0) {
 			int id;
 			double A, B, C, D;
@@ -318,9 +333,9 @@ Scene* load_scene(const char* file_name){
 			}
 		}
 		else if (strcmp(keyword, "TEX") == 0) {
-			// TEX id   (textura del objeto de la linea anterior: poligono, disco o elipse)
+			// TEX id   (textura del objeto de la linea anterior: cualquier figura)
 			int id;
-			if (ultimo && tiene_texturas(ultimo) &&
+			if (ultimo &&
 			    sscanf(line, "%*s %d", &id) == 1 &&
 			    id >= 0 && id < scene->N_textures) {
 				ultimo->texture = scene->textures[id];
@@ -418,7 +433,7 @@ RGB* De_Que_Color(Vector a, Vector b, Scene* scene, int rebotes){
 		I += scene->light_amb * obj->light_ka;
 		I = fmin(1.0 , I);
 		E = fmin(1.0 , E);
-		// Color base: el del objeto, o el texel de su textura (solo poligonos)
+		// Color base: el del objeto, o el texel de su textura
 		RGB base = obj->color;
 		if (obj->texture) {
 			base = color_textura(obj, &inter->object_point);
@@ -667,13 +682,14 @@ int main(void) {
     }
 	
     // Ventana de proyección en el plano z = 0
-    double xmin = -300.0;
-    double xmax =  300.0;
+    double xmin = -360.0;
+	double xmax =  360.0;
 
-    double altura_ventana = (xmax - xmin) * ((double)Vres / Hres);
+	double altura_ventana = (xmax - xmin) * ((double)Vres / Hres);
 
-    double ymin = -altura_ventana / 2.0;
-    double ymax =  altura_ventana / 2.0;
+	double centro_y = 100.0;
+	double ymin = centro_y - altura_ventana / 2.0;
+	double ymax = centro_y + altura_ventana / 2.0;
 
     double ancho_pixel = (xmax - xmin) / Hres;
     double alto_pixel = (ymax - ymin) / Vres;
